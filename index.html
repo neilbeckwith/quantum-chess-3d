@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Chess 3D — Superposition, Measurement and Collapse</title>
+<meta name="description" content="3D chess using the laws of quantum mechanics: split pieces into superposition, merge them back, and watch captures collapse the wave function. Two players, hotseat.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "chess.js": "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js"
+  }
+}
+</script>
+</head>
+<body>
+<header>
+  <h1>Quantum Chess 3D</h1>
+  <p class="subtitle">Chess under the laws of quantum mechanics: superposition, measurement and collapse.</p>
+</header>
+
+<main>
+  <section id="board-area">
+    <div id="scene-container" aria-label="3D chess board. Drag to rotate, scroll to zoom, click a piece to select it."></div>
+    <p id="hint">Drag to rotate &middot; scroll to zoom &middot; click a piece to select it</p>
+    <p id="status" role="status">White to move. Select a piece.</p>
+  </section>
+
+  <aside id="side">
+    <div class="panel" id="turn-panel">
+      <h2>Turn</h2>
+      <p id="turn-indicator"><span id="turn-dot" class="dot white"></span> <span id="turn-text">White to move</span> <span id="check-badge" class="badge hidden">Check!</span></p>
+      <p id="selection-info">No piece selected.</p>
+      <div id="mode-buttons" class="hidden">
+        <button id="btn-move" class="mode-btn active" type="button">Move</button>
+        <button id="btn-split" class="mode-btn" type="button">Split</button>
+        <button id="btn-merge" class="mode-btn" type="button">Merge</button>
+      </div>
+      <button id="btn-new-game" type="button">New game</button>
+    </div>
+
+    <div class="panel" id="captured-panel">
+      <h2>Captured</h2>
+      <p><span class="cap-label">Taken by White:</span> <span id="captured-by-white" class="cap-list">none yet</span></p>
+      <p><span class="cap-label">Taken by Black:</span> <span id="captured-by-black" class="cap-list">none yet</span></p>
+    </div>
+
+    <div class="panel" id="prob-panel">
+      <h2>Superpositions</h2>
+      <p id="prob-list">No piece is in superposition.</p>
+    </div>
+
+    <div class="panel" id="log-panel">
+      <h2>Move log</h2>
+      <ul id="move-log"></ul>
+    </div>
+
+    <details class="panel" id="rules">
+      <summary>Rules &amp; sources (tap to expand)</summary>
+      <div class="rules-body">
+        <h3>Classical chess</h3>
+        <p>All ordinary chess rules apply: check, checkmate, stalemate, castling, en passant and promotion. Move legality for classical moves is computed with chess.js (1.4.0). Two players share the board (hotseat). There is no AI opponent.</p>
+
+        <h3>Superposition and the split move</h3>
+        <p>Any non-pawn piece may <strong>split</strong>: instead of moving to one square, it moves to two legal destination squares at once and enters a superposition, 50/50 on each. The two ghost pieces are the same piece in two places. A split cannot capture, and both target squares must be empty. This follows Cantwell&rsquo;s split move (Cantwell, Quantum Chess documentation), with one simplification: a piece already in superposition cannot split again until it merges or collapses, so every superposition here is exactly 50/50. In Cantwell&rsquo;s full engine, repeated splits can produce more branches and unequal amplitudes.</p>
+
+        <h3>Merge move</h3>
+        <p>A piece in superposition may <strong>merge</strong>: pick a square reachable from <em>both</em> of its branches by a standard move, and the piece becomes definite there. A merge cannot capture. This is Cantwell&rsquo;s merge move.</p>
+
+        <h3>Measurement on capture (the Born rule)</h3>
+        <p>Attempting to capture a piece in superposition <strong>measures</strong> it. The collapse follows the Born rule (Born, 1926): the probability of finding the piece on a square is the squared amplitude of that branch, here 50% on each. If the piece is measured to be on the target square, the capture succeeds. If it is measured to be on its other square, the capture fails: the piece collapses to its other square, and the attacking piece still moves onto the target square. This is the rule used here; it follows the presentation in Rising Entropy&rsquo;s quantum chess, and differs from Cantwell&rsquo;s engine, where a failed capture measurement leaves the attacker unmoved (measurement outcome 0 in his notation).</p>
+
+        <h3>Check and checkmate</h3>
+        <p>Cantwell&rsquo;s official game has no check or checkmate: the king can always split, so the game is won by actually capturing the king. This game keeps classical check and checkmate instead, with a superposition rule: a king is in check if <em>any</em> of its positions is attacked, and checkmate is when no move, classical or quantum, leaves the king safe in every position. A capture attempt on a superposed piece is legal only if the mover&rsquo;s king is safe under <em>both</em> possible measurement outcomes. Because every move must leave the mover&rsquo;s king safe in all branches, the king can never actually be captured here; checkmate is the only way to win.</p>
+
+        <h3>Castling, en passant, promotion</h3>
+        <p>Castling is allowed only when the king and the rook involved are both definite. En passant is allowed only when the pawn being captured is definite (pawns can never be in superposition, so this is always the case for the pawn itself). A pawn that promotes offers a choice of queen, rook, bishop or knight.</p>
+
+        <h3>Blocking and attacks</h3>
+        <p>A superposed piece blocks sliding pieces from all of its branches, and attacks from all of its branches. A classical move of a superposed piece first collapses it to the branch you clicked, then moves from there; in Cantwell&rsquo;s engine the move would act on both branches, which this game simplifies.</p>
+
+        <h3>Entanglement</h3>
+        <p>Not implemented. In Cantwell&rsquo;s game, measuring one piece can determine the position of another piece it is entangled with. That is a planned feature, not a shipped one.</p>
+
+        <h3>Draws</h3>
+        <p>Stalemate is a draw. The fifty-move rule and threefold repetition are not tracked, so they do not end the game here.</p>
+
+        <h3>Sources</h3>
+        <ul>
+          <li>Cantwell, C. Quantum Chess: official rules and implementation documentation. <a href="https://cantwellc.github.io/QuantumChessDocs/rules">cantwellc.github.io/QuantumChessDocs/rules</a></li>
+          <li>Born, M. (1926). Zur Quantenmechanik der Sto&szlig;vorg&auml;nge. <em>Zeitschrift f&uuml;r Physik</em>, 37, 863&ndash;867. (The Born rule: the probability of a measurement outcome is the squared amplitude.)</li>
+          <li>Cantwell&rsquo;s game described in the press: <a href="https://www.newscientist.com/article/2262613-first-ever-quantum-chess-tournament-won-by-amazon-researcher/">New Scientist, first quantum chess tournament</a>.</li>
+          <li>Classical move legality: chess.js 1.4.0. 3D rendering: Three.js 0.160.0.</li>
+        </ul>
+      </div>
+    </details>
+  </aside>
+</main>
+
+<div id="promotion-dialog" class="hidden" role="dialog" aria-label="Choose promotion piece">
+  <div class="promo-box">
+    <p>Promote pawn to:</p>
+    <div class="promo-choices">
+      <button type="button" data-promo="q">Queen</button>
+      <button type="button" data-promo="r">Rook</button>
+      <button type="button" data-promo="b">Bishop</button>
+      <button type="button" data-promo="n">Knight</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <p>Quantum Chess 3D &middot; standard chess plus superposition, split and merge moves, and measurement on capture &middot; two players, hotseat, no AI opponent.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
